@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Portfolio Tracker</title>
+<style>
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #f0f2f5;
+    margin: 0;
+    padding: 0;
+    color: #333;
+  }
+  .container {
+    max-width: 900px;
+    margin: 50px auto;
+    background: #fff;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 5px 25px rgba(0,0,0,0.1);
+  }
+  h1, h2 {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .portfolio {
+    display: flex;
+    justify-content: space-around;
+    flex-wrap: wrap;
+  }
+  .card {
+    background: #fafafa;
+    border-radius: 10px;
+    padding: 20px;
+    margin: 10px;
+    width: 250px;
+    box-shadow: 0 3px 15px rgba(0,0,0,0.1);
+    transition: transform 0.2s;
+  }
+  .card:hover { transform: translateY(-5px); }
+  .card h3 { margin-top: 0; }
+  .gain { color: green; }
+  .loss { color: red; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📈 My Stock Portfolio</h1>
+  <div id="portfolio" class="portfolio"></div>
+  <h2>📊 Stock Price Bar Chart</h2>
+  <canvas id="chart"></canvas>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // --- Your initial investments ---
+  const investments = {
+    "BRK-B": { shares: 3, buyPrice: 496.91 },
+    "QQQ": { shares: 3, buyPrice: 584.08 },
+    "VEU": { shares: 7, buyPrice: 71.29 }
+  };
+
+  // --- API configuration ---
+  const apiKey = "d3ipuh1r01qrurai4r60d3ipuh1r01qrurai4r6g"; // Get it from https://finnhub.io/
+  const symbols = Object.keys(investments);
+
+  // --- Fetch current stock prices ---
+  async function fetchPrices() {
+    const prices = {};
+    for (let symbol of symbols) {
+      const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${symbol}&token=${apiKey}`);
+      const data = await res.json();
+      prices[symbol] = data.c; // current price
+    }
+    return prices;
+  }
+
+  // --- Display portfolio ---
+  async function displayPortfolio() {
+    const prices = await fetchPrices();
+    const container = document.getElementById('portfolio');
+    container.innerHTML = "";
+
+    symbols.forEach(symbol => {
+      const inv = investments[symbol];
+      const currentPrice = prices[symbol];
+      const value = currentPrice * inv.shares;
+      const gain = (currentPrice - inv.buyPrice) * inv.shares;
+      const gainClass = gain >= 0 ? "gain" : "loss";
+
+      container.innerHTML += `
+        <div class="card">
+          <h3>${symbol}</h3>
+          <p>Shares: ${inv.shares}</p>
+          <p>Buy Price: $${inv.buyPrice.toFixed(2)}</p>
+          <p>Current Price: $${currentPrice.toFixed(2)}</p>
+          <p class="${gainClass}">Gain/Loss: $${gain.toFixed(2)}</p>
+          <p class="${gainClass}">% Gain/Loss: ${(gain / (inv.buyPrice*inv.shares)*100).toFixed(2)}%</p>
+        </div>
+      `;
+    });
+
+    drawChart(prices);
+  }
+
+  // --- Draw bar chart using Chart.js ---
+  function drawChart(prices) {
+    const ctx = document.getElementById('chart').getContext('2d');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: symbols,
+        datasets: [{
+          label: 'Current Price',
+          data: symbols.map(s => prices[s]),
+          backgroundColor: ['#4CAF50','#2196F3','#FF9800']
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: false } }
+      }
+    });
+  }
+
+  // --- Run ---
+  displayPortfolio();
+</script>
+</body>
+</html>
