@@ -48,8 +48,20 @@
 <div class="container">
   <h1>📈 My Stock Portfolio</h1>
   <div id="portfolio" class="portfolio"></div>
-  <h2>📊 Stock Price Bar Chart</h2>
-  <canvas id="chart"></canvas>
+  
+  <h2>💰 Total Portfolio Value</h2>
+  <canvas id="valueChart"></canvas>
+  
+  <h2>🥧 Portfolio Allocation</h2>
+  <canvas id="allocationChart"></canvas>
+  
+  <h2>📈 Gain/Loss Analysis</h2>
+  <canvas id="gainLossChart"></canvas>
+  
+  <div style="margin-top: 30px; padding: 20px; background: #f9f9f9; border-radius: 10px;">
+    <h2>📊 Summary Statistics</h2>
+    <div id="stats" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;"></div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -101,28 +113,128 @@
       `;
     });
 
-    drawChart(prices);
+    drawAnalyticalCharts(prices);
   }
 
-  // --- Draw bar chart using Chart.js ---
-  function drawChart(prices) {
-    const ctx = document.getElementById('chart').getContext('2d');
-    new Chart(ctx, {
+  // --- Draw analytical charts ---
+  function drawAnalyticalCharts(prices) {
+    // Calculate portfolio metrics
+    const portfolioData = {};
+    let totalValue = 0;
+    let totalInvested = 0;
+    let totalGain = 0;
+
+    symbols.forEach(symbol => {
+      const inv = investments[symbol];
+      const currentPrice = prices[symbol];
+      const value = currentPrice * inv.shares;
+      const invested = inv.buyPrice * inv.shares;
+      const gain = value - invested;
+
+      portfolioData[symbol] = { value, invested, gain, shares: inv.shares };
+      totalValue += value;
+      totalInvested += invested;
+      totalGain += gain;
+    });
+
+    // 1. Total Portfolio Value Chart (Line chart showing current vs invested)
+    const valueCtx = document.getElementById('valueChart').getContext('2d');
+    new Chart(valueCtx, {
       type: 'bar',
       data: {
         labels: symbols,
+        datasets: [
+          {
+            label: 'Invested Amount',
+            data: symbols.map(s => portfolioData[s].invested),
+            backgroundColor: '#90CAF9'
+          },
+          {
+            label: 'Current Value',
+            data: symbols.map(s => portfolioData[s].value),
+            backgroundColor: symbols.map(s => portfolioData[s].gain >= 0 ? '#4CAF50' : '#f44336')
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: { 
+          legend: { display: true },
+          title: { display: true, text: 'Investment vs Current Value' }
+        },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    // 2. Portfolio Allocation Pie Chart
+    const allocationCtx = document.getElementById('allocationChart').getContext('2d');
+    new Chart(allocationCtx, {
+      type: 'doughnut',
+      data: {
+        labels: symbols,
         datasets: [{
-          label: 'Current Price',
-          data: symbols.map(s => prices[s]),
-          backgroundColor: ['#4CAF50','#2196F3','#FF9800']
+          data: symbols.map(s => portfolioData[s].value),
+          backgroundColor: ['#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#F44336']
         }]
       },
       options: {
         responsive: true,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: false } }
+        plugins: {
+          legend: { position: 'bottom' },
+          title: { display: true, text: 'Current Portfolio Allocation' }
+        }
       }
     });
+
+    // 3. Gain/Loss Analysis Chart
+    const gainLossCtx = document.getElementById('gainLossChart').getContext('2d');
+    new Chart(gainLossCtx, {
+      type: 'bar',
+      data: {
+        labels: symbols,
+        datasets: [{
+          label: 'Gain/Loss ($)',
+          data: symbols.map(s => portfolioData[s].gain),
+          backgroundColor: symbols.map(s => portfolioData[s].gain >= 0 ? '#4CAF50' : '#f44336')
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          title: { display: true, text: 'Gain/Loss by Position' }
+        },
+        scales: { 
+          y: { 
+            beginAtZero: true,
+            ticks: { callback: function(value) { return '$' + value.toFixed(2); } }
+          }
+        }
+      }
+    });
+
+    // Display summary statistics
+    const statsDiv = document.getElementById('stats');
+    const gainPercentage = (totalGain / totalInvested * 100).toFixed(2);
+    const statsHTML = `
+      <div style="padding: 15px; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <h3 style="margin: 0 0 10px 0;">Total Invested</h3>
+        <p style="margin: 0; font-size: 24px; font-weight: bold;">$${totalInvested.toFixed(2)}</p>
+      </div>
+      <div style="padding: 15px; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <h3 style="margin: 0 0 10px 0;">Current Value</h3>
+        <p style="margin: 0; font-size: 24px; font-weight: bold; color: #2196F3;">$${totalValue.toFixed(2)}</p>
+      </div>
+      <div style="padding: 15px; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <h3 style="margin: 0 0 10px 0;">Total Gain/Loss</h3>
+        <p style="margin: 0; font-size: 24px; font-weight: bold; color: ${totalGain >= 0 ? '#4CAF50' : '#f44336'};">$${totalGain.toFixed(2)}</p>
+      </div>
+      <div style="padding: 15px; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <h3 style="margin: 0 0 10px 0;">Return %</h3>
+        <p style="margin: 0; font-size: 24px; font-weight: bold; color: ${gainPercentage >= 0 ? '#4CAF50' : '#f44336'};">${gainPercentage}%</p>
+      </div>
+    `;
+    statsDiv.innerHTML = statsHTML;
   }
 
   // --- Run ---
